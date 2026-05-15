@@ -1,7 +1,7 @@
 /* ============================================================
    蓝海守护 · 海洋动物领养独立站 - 核心脚本
    功能模块:
-   1. 海洋动物与玩偶数据
+   1. 海洋动物数据库(异步加载 animals.json)
    2. 购物车管理(基于本地存储)
    3. 商品页交互(定制卡片 + 玩偶选购)
    4. 订单页流程(购物车 → 结算 → 支付 → 完成)
@@ -11,97 +11,102 @@
 
 
 /* ============================================================
-   一、数据定义
+   一、数据库加载(异步)
    ============================================================ */
 
-// 海洋动物列表:每种动物的中文名、表情、物种、习性等
-const ANIMALS = [
-    {
-        id: 'whale',
-        emoji: '🐋',
-        name: '蓝鲸',
-        species: '蓝鲸 / 须鲸科',
-        sizeRange: ['25 米', '30 米'],
-        ageRange: [15, 60],
-        area: '太平洋深海海域',
-        depthRange: [200, 500],
-        desc: '世界上现存最大的动物,温柔而孤独的歌者。'
-    },
-    {
-        id: 'dolphin',
-        emoji: '🐬',
-        name: '海豚',
-        species: '宽吻海豚 / 海豚科',
-        sizeRange: ['2.5 米', '4 米'],
-        ageRange: [5, 30],
-        area: '南海近岸海域',
-        depthRange: [10, 80],
-        desc: '智慧而活泼,海上最爱与人类做朋友的精灵。'
-    },
-    {
-        id: 'turtle',
-        emoji: '🐢',
-        name: '海龟',
-        species: '绿海龟 / 海龟科',
-        sizeRange: ['1.2 米', '1.5 米'],
-        ageRange: [20, 80],
-        area: '西沙群岛海域',
-        depthRange: [5, 60],
-        desc: '海洋中的长寿老者,千里洄游只为回到出生的沙滩。'
-    },
-    {
-        id: 'seahorse',
-        emoji: '🐠',
-        name: '海马',
-        species: '克氏海马',
-        sizeRange: ['8 厘米', '15 厘米'],
-        ageRange: [2, 5],
-        area: '珊瑚礁浅滩',
-        depthRange: [2, 20],
-        desc: '由雄性孕育后代的奇妙物种,小而坚韧。'
-    },
-    {
-        id: 'octopus',
-        emoji: '🐙',
-        name: '章鱼',
-        species: '普通章鱼',
-        sizeRange: ['30 厘米', '90 厘米'],
-        ageRange: [1, 4],
-        area: '岩礁海底',
-        depthRange: [10, 100],
-        desc: '海洋中的智者,拥有三颗心脏的伪装大师。'
-    },
-    {
-        id: 'clownfish',
-        emoji: '🐡',
-        name: '小丑鱼',
-        species: '公子小丑鱼',
-        sizeRange: ['6 厘米', '11 厘米'],
-        ageRange: [2, 6],
-        area: '热带珊瑚海',
-        depthRange: [1, 15],
-        desc: '与海葵共生的可爱小家伙,色彩斑斓。'
-    }
-];
+// 全局动物数据库,首次加载后缓存
+let ANIMAL_DB = [];
+let PLUSH_PRODUCTS = [];
+// 加载状态:避免重复请求
+let _loadPromise = null;
 
-// 玩偶商品列表:基于动物,但作为可销售商品
-const PLUSH_PRODUCTS = ANIMALS.map((a, i) => ({
-    id: 'plush-' + a.id,
-    type: 'plush',
-    animalId: a.id,
-    emoji: a.emoji,
-    name: a.name + '毛绒玩偶',
-    desc: a.desc,
-    price: [129, 159, 139, 89, 119, 79][i] || 99,
-    tag: ['新品上市', '环保材质', '濒危关注', '限量', '热门款', '萌新到货'][i]
-}));
+// 物种特征表:用于扫码页展示年龄、体长(JSON 中未直接给出)
+const 物种特征 = {
+    '绿海龟':       { 年龄区间: [20, 80],  成年体长: '1.5 米' },
+    '宽吻海豚':     { 年龄区间: [5, 30],   成年体长: '4 米' },
+    '大白鲨':       { 年龄区间: [20, 40],  成年体长: '5 米' },
+    '帝企鹅':       { 年龄区间: [8, 20],   成年体长: '1.2 米' },
+    '斑海豹':       { 年龄区间: [10, 30],  成年体长: '1.8 米' },
+    '鹿角珊瑚':     { 年龄区间: [50, 500], 成年体长: '3 米' },
+    '蓝鲸':         { 年龄区间: [15, 60],  成年体长: '30 米' },
+    '普通章鱼':     { 年龄区间: [1, 3],    成年体长: '90 厘米' },
+    '海月水母':     { 年龄区间: [0, 1],    成年体长: '40 厘米' },
+    '克氏海马':     { 年龄区间: [2, 5],    成年体长: '15 厘米' },
+    '公子小丑鱼':   { 年龄区间: [3, 6],    成年体长: '11 厘米' },
+    '加州海狮':     { 年龄区间: [10, 25],  成年体长: '2.4 米' },
+    '海獭':         { 年龄区间: [10, 23],  成年体长: '1.4 米' },
+    '虎鲸':         { 年龄区间: [40, 80],  成年体长: '8 米' },
+    '太平洋海象':   { 年龄区间: [20, 40],  成年体长: '3.5 米' },
+    '鬼蝠鲼':       { 年龄区间: [20, 50],  成年体长: '7 米' },
+    '蓝指海星':     { 年龄区间: [1, 35],   成年体长: '30 厘米' },
+    '锦绣龙虾':     { 年龄区间: [5, 15],   成年体长: '50 厘米' },
+    '公主海葵':     { 年龄区间: [10, 80],  成年体长: '40 厘米' },
+    '鹦鹉螺':       { 年龄区间: [10, 20],  成年体长: '25 厘米' }
+};
+
+// 玩偶定价与标签池:按 ANIMAL_DB 顺序循环使用
+const 玩偶价格池 = [129, 159, 199, 119, 139, 89, 219, 99, 79, 99, 89, 149, 129, 189, 169, 159, 79, 109, 89, 119];
+const 玩偶标签池 = ['新品上市', '环保材质', '濒危关注', '亲子推荐', '热门款', '萌新到货',
+                    '限量', '主理人推荐', '梦幻系列', '迷你款', '萌宠首选', '海洋大使',
+                    '人气王', '霸气登场', '极地系列', '梦境款', '童趣首选', '红橙系列',
+                    '柔软款', '收藏款'];
+
+// 异步加载动物数据库
+function loadAnimalDB() {
+    // 已加载就直接返回
+    if (ANIMAL_DB.length > 0) return Promise.resolve(ANIMAL_DB);
+    // 正在加载就复用同一个 Promise
+    if (_loadPromise) return _loadPromise;
+
+    _loadPromise = fetch('animals.json')
+        .then(响应 => {
+            if (!响应.ok) throw new Error('数据库返回状态 ' + 响应.status);
+            return 响应.json();
+        })
+        .then(数据 => {
+            ANIMAL_DB = 数据.动物列表 || [];
+            // 同步生成玩偶商品(基于数据库)
+            PLUSH_PRODUCTS = ANIMAL_DB.map((a, i) => ({
+                id: 'plush-' + a.id,
+                type: 'plush',
+                animalId: a.id,
+                emoji: a.图标,
+                name: a.种类 + '毛绒玩偶',
+                desc: a.最近活动,
+                price: 玩偶价格池[i % 玩偶价格池.length],
+                tag: 玩偶标签池[i % 玩偶标签池.length]
+            }));
+            return ANIMAL_DB;
+        })
+        .catch(错误 => {
+            console.error('动物数据库加载失败:', 错误);
+            提示加载失败();
+            return [];
+        });
+
+    return _loadPromise;
+}
+
+// 数据加载失败时显示一个全局横幅提示
+function 提示加载失败() {
+    if (document.getElementById('db-error-banner')) return;
+    const 横幅 = document.createElement('div');
+    横幅.id = 'db-error-banner';
+    横幅.className = 'fixed top-0 left-0 right-0 bg-red-500 text-white text-center py-3 z-[100] text-sm';
+    横幅.innerHTML = '⚠️ 海洋动物数据库加载失败,请确认 animals.json 与本页面在同一目录,且通过 HTTP 访问(非 file:// 协议)';
+    document.body.appendChild(横幅);
+}
+
+// 根据 id 查找动物档案
+function 查找动物(id) {
+    return ANIMAL_DB.find(a => a.id === id) || null;
+}
 
 
 /* ============================================================
    二、本地存储工具(购物车、订单、领养记录)
    ============================================================ */
 
-// 读取购物车
 function getCart() {
     try {
         return JSON.parse(localStorage.getItem('ocean_cart') || '[]');
@@ -110,13 +115,11 @@ function getCart() {
     }
 }
 
-// 保存购物车
 function setCart(cart) {
     localStorage.setItem('ocean_cart', JSON.stringify(cart));
     updateCartCount();
 }
 
-// 读取全部订单
 function getOrders() {
     try {
         return JSON.parse(localStorage.getItem('ocean_orders') || '{}');
@@ -125,20 +128,18 @@ function getOrders() {
     }
 }
 
-// 按领养码读取单个订单
 function getOrderByCode(code) {
     const orders = getOrders();
     return orders[code] || null;
 }
 
-// 保存一笔新订单(以领养码为键)
 function saveOrder(order) {
     const orders = getOrders();
     orders[order.code] = order;
     localStorage.setItem('ocean_orders', JSON.stringify(orders));
 }
 
-// 更新顶部导航的购物车数量徽标
+// 更新顶部导航购物车数量徽标
 function updateCartCount() {
     const cart = getCart();
     const total = cart.reduce((sum, item) => sum + item.qty, 0);
@@ -152,7 +153,7 @@ function updateCartCount() {
     }
 }
 
-// 显示浮动提示
+// 浮动提示
 function showToast(text) {
     const toast = document.getElementById('toast');
     if (!toast) return;
@@ -163,16 +164,18 @@ function showToast(text) {
 
 
 /* ============================================================
-   三、首页渲染(动物预览)
+   三、首页动物预览(异步)
    ============================================================ */
-function renderAnimalPreview() {
+async function renderAnimalPreview() {
     const wrap = document.getElementById('animal-preview');
     if (!wrap) return;
-    wrap.innerHTML = ANIMALS.map(a => `
+    await loadAnimalDB();
+    // 首页只展示前 6 只
+    wrap.innerHTML = ANIMAL_DB.slice(0, 6).map(a => `
         <a href="product.html" class="bg-white p-5 rounded-2xl shadow hover:shadow-xl text-center product-card">
-            <div class="text-6xl mb-2">${a.emoji}</div>
-            <div class="font-bold text-ocean-900">${a.name}</div>
-            <div class="text-xs text-gray-500 mt-1">${a.area}</div>
+            <div class="text-6xl mb-2">${a.图标}</div>
+            <div class="font-bold text-ocean-900">${a.种类}</div>
+            <div class="text-xs text-gray-500 mt-1">${a.保护区}</div>
         </a>
     `).join('');
 }
@@ -181,29 +184,33 @@ function renderAnimalPreview() {
 /* ============================================================
    四、商品页(product.html)初始化
    ============================================================ */
-function initProductPage() {
-    // 当前定制卡片状态
+async function initProductPage() {
+    await loadAnimalDB();
+    if (ANIMAL_DB.length === 0) return;
+
+    // 定制卡片状态:默认选第一只
     const state = {
-        animal: ANIMALS[0],
+        animal: ANIMAL_DB[0],
         name: '',
         receiver: '',
         message: ''
     };
 
-    // ---- 4.1 渲染动物选择按钮 ----
+    // ---- 4.1 渲染动物选择按钮(只显示前 12 种,避免太挤) ----
     const picker = document.getElementById('animal-picker');
     if (picker) {
-        picker.innerHTML = ANIMALS.map((a, i) => `
+        const 候选 = ANIMAL_DB.slice(0, 12);
+        picker.innerHTML = 候选.map((a, i) => `
             <button data-id="${a.id}" class="animal-pick-btn ${i === 0 ? 'active' : ''} bg-ocean-50 border border-ocean-200 rounded-xl py-3 px-2 text-center">
-                <div class="text-3xl">${a.emoji}</div>
-                <div class="text-xs mt-1">${a.name}</div>
+                <div class="text-3xl">${a.图标}</div>
+                <div class="text-xs mt-1">${a.种类}</div>
             </button>
         `).join('');
         picker.querySelectorAll('.animal-pick-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 picker.querySelectorAll('.animal-pick-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
-                state.animal = ANIMALS.find(a => a.id === btn.dataset.id);
+                state.animal = 查找动物(btn.dataset.id);
                 refreshPreview();
             });
         });
@@ -220,8 +227,8 @@ function initProductPage() {
     // ---- 4.3 刷新预览卡片 ----
     function refreshPreview() {
         const $ = id => document.getElementById(id);
-        if ($('preview-animal')) $('preview-animal').textContent = state.animal.emoji;
-        if ($('preview-name')) $('preview-name').textContent = state.animal.name + (state.name ? ' · ' + state.name : '');
+        if ($('preview-animal')) $('preview-animal').textContent = state.animal.图标;
+        if ($('preview-name')) $('preview-name').textContent = state.animal.种类 + (state.name ? ' · ' + state.name : '');
         if ($('preview-receiver')) $('preview-receiver').textContent = state.receiver || '朋友';
         if ($('preview-message')) $('preview-message').textContent = state.message || '愿这片蓝色,永远清澈';
     }
@@ -235,8 +242,9 @@ function initProductPage() {
                 id: 'custom-' + Date.now(),
                 type: 'custom',
                 animalId: state.animal.id,
-                emoji: state.animal.emoji,
-                name: state.animal.name + (state.name ? ' · ' + state.name : '') + ' 定制领养卡',
+                emoji: state.animal.图标,
+                name: state.animal.种类 + (state.name ? ' · ' + state.name : '') + ' 定制领养卡',
+                customName: state.name,
                 receiver: state.receiver || '朋友',
                 message: state.message || '愿这片蓝色,永远清澈',
                 price: 99,
@@ -306,10 +314,9 @@ function initProductPage() {
 
 /* ============================================================
    五、订单页(order.html)初始化
-   购物车 → 结算 → 支付 → 完成 四步流程
    ============================================================ */
-function initOrderPage() {
-    let currentOrder = null;
+async function initOrderPage() {
+    await loadAnimalDB();
 
     // ---- 5.1 渲染购物车 ----
     function renderCart() {
@@ -337,7 +344,7 @@ function initOrderPage() {
                     ${item.type === 'custom' ? `
                         <div class="text-xs text-gray-500 mt-1">致 ${item.receiver}:${item.message}</div>
                     ` : `
-                        <div class="text-xs text-gray-500 mt-1">${item.desc || ''}</div>
+                        <div class="text-xs text-gray-500 mt-1 line-clamp-1">${item.desc || ''}</div>
                     `}
                     <div class="flex items-center justify-between mt-2">
                         <span class="font-bold text-ocean-600">¥ ${item.price}</span>
@@ -354,11 +361,9 @@ function initOrderPage() {
             </div>
         `).join('');
 
-        // 合计
         const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
         document.getElementById('cart-total').textContent = '¥ ' + total.toFixed(2);
 
-        // 数量加减
         listEl.querySelectorAll('.qty-plus').forEach(b => b.addEventListener('click', () => {
             const cart = getCart();
             cart[b.dataset.idx].qty++;
@@ -390,7 +395,6 @@ function initOrderPage() {
         const map = { 1: 'cart', 2: 'checkout', 3: 'success' };
         document.getElementById('view-' + map[step]).classList.remove('hidden');
 
-        // 更新步骤指示器
         [1, 2, 3].forEach(i => {
             const item = document.getElementById('step-' + i);
             if (!item) return;
@@ -405,7 +409,6 @@ function initOrderPage() {
     document.getElementById('go-checkout').addEventListener('click', () => {
         const cart = getCart();
         if (cart.length === 0) return showToast('购物车为空');
-        // 渲染订单摘要
         const summary = document.getElementById('checkout-summary');
         summary.innerHTML = cart.map(i => `
             <div class="flex justify-between">
@@ -419,12 +422,10 @@ function initOrderPage() {
         showStep(2);
     });
 
-    // 返回购物车
     document.getElementById('back-cart').addEventListener('click', () => showStep(1));
 
     // ---- 5.4 模拟支付 ----
     document.getElementById('go-pay').addEventListener('click', () => {
-        // 基本表单校验
         const name = document.getElementById('buyer-name').value.trim();
         const phone = document.getElementById('buyer-phone').value.trim();
         const address = document.getElementById('buyer-address').value.trim();
@@ -432,7 +433,6 @@ function initOrderPage() {
         if (!/^1\d{10}$/.test(phone)) return showToast('请填写正确的手机号');
         if (!address) return showToast('请填写收货地址');
 
-        // 打开支付弹窗,模拟进度条
         const modal = document.getElementById('pay-modal');
         const bar = document.getElementById('pay-progress');
         modal.classList.remove('hidden');
@@ -454,47 +454,46 @@ function initOrderPage() {
     // ---- 5.5 完成订单:生成领养码、保存订单、显示二维码 ----
     function finishOrder(buyer) {
         const cart = getCart();
-        // 取第一项的动物作为领养主对象(若购物车含多项,以首项为主)
         const firstItem = cart[0];
-        const animal = ANIMALS.find(a => a.id === firstItem.animalId) || ANIMALS[0];
+        const animal = 查找动物(firstItem.animalId) || ANIMAL_DB[0];
         const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
 
-        // 生成领养码:动物中文名 + 年月 + 4 位随机
+        // 生成领养码:种类 + 年月 + 4 位随机数字
         const code = generateAdoptionCode(animal);
+
+        // 用户起的名字,若没起就用 JSON 中的默认名字
+        const customName = (firstItem.customName && firstItem.customName.trim())
+            ? animal.种类 + ' · ' + firstItem.customName.trim()
+            : animal.种类 + ' · ' + animal.名字;
 
         const order = {
             code,
             buyer,
             animalId: animal.id,
-            animalName: animal.name,
-            animalEmoji: animal.emoji,
-            customName: firstItem.type === 'custom' ? firstItem.name : animal.name,
+            customName,
             items: cart,
             total,
-            createdAt: Date.now(),
-            // 模拟初始位置(从动物默认习性中取)
-            location: pickInitialLocation(animal)
+            createdAt: Date.now()
         };
         saveOrder(order);
 
-        // 同时记录本地领养历史,便于后续在扫码页快捷查看
+        // 本地领养历史快捷入口
         const history = JSON.parse(localStorage.getItem('ocean_my_codes') || '[]');
         if (!history.includes(code)) {
             history.unshift(code);
             localStorage.setItem('ocean_my_codes', JSON.stringify(history.slice(0, 10)));
         }
 
-        // 清空购物车
         setCart([]);
 
         // 填充成功页
-        document.getElementById('success-emoji').textContent = animal.emoji;
+        document.getElementById('success-emoji').textContent = animal.图标;
         document.getElementById('success-buyer').textContent = buyer.name;
-        document.getElementById('success-animal').textContent = order.customName;
+        document.getElementById('success-animal').textContent = customName;
         document.getElementById('success-time').textContent = formatDate(order.createdAt);
         document.getElementById('success-code').textContent = code;
 
-        // 生成二维码:扫码后跳转到 scan.html?code=xxx
+        // 生成二维码:跳转到 scan.html?code=xxx
         const url = window.location.origin + window.location.pathname.replace(/[^/]+$/, '') + 'scan.html?code=' + encodeURIComponent(code);
         document.getElementById('success-url').textContent = url;
         document.getElementById('go-scan-page').href = 'scan.html?code=' + encodeURIComponent(code);
@@ -509,17 +508,15 @@ function initOrderPage() {
             correctLevel: QRCode.CorrectLevel.H
         });
 
-        currentOrder = order;
         showStep(3);
     }
 }
 
 
 /* ============================================================
-   六、领养码生成与时间格式化工具
+   六、工具函数:领养码、时间格式化、随机数
    ============================================================ */
 
-// 生成专属领养码:中文名拼音首字符占位,这里直接用中文动物名 + 年月 + 4 位随机
 function generateAdoptionCode(animal) {
     const date = new Date();
     const ym = date.getFullYear().toString() + (date.getMonth() + 1).toString().padStart(2, '0');
@@ -528,27 +525,13 @@ function generateAdoptionCode(animal) {
     for (let i = 0; i < 4; i++) {
         rand += chars[Math.floor(Math.random() * chars.length)];
     }
-    return animal.name + '-' + ym + '-' + rand;
+    return animal.种类 + '-' + ym + '-' + rand;
 }
 
-// 时间戳转人类可读
 function formatDate(ts) {
     const d = new Date(ts);
     const pad = n => n.toString().padStart(2, '0');
     return d.getFullYear() + '年' + pad(d.getMonth() + 1) + '月' + pad(d.getDate()) + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-}
-
-// 取动物的一个初始随机位置:水深、坐标
-function pickInitialLocation(animal) {
-    const depth = randomBetween(animal.depthRange[0], animal.depthRange[1]);
-    // 围绕大致海域生成一个伪随机经纬度
-    const lat = (10 + Math.random() * 20).toFixed(4);
-    const lng = (110 + Math.random() * 30).toFixed(4);
-    return {
-        area: animal.area,
-        depth: depth.toFixed(0) + ' 米',
-        lat, lng
-    };
 }
 
 function randomBetween(min, max) {
@@ -559,8 +542,9 @@ function randomBetween(min, max) {
 /* ============================================================
    七、扫码查看页(scan.html)
    ============================================================ */
-function initScanPage() {
-    // 解析 URL 中的领养码
+async function initScanPage() {
+    await loadAnimalDB();
+
     const params = new URLSearchParams(window.location.search);
     const codeFromUrl = params.get('code');
 
@@ -572,7 +556,6 @@ function initScanPage() {
         }
     }
 
-    // 没有领养码或找不到订单,显示查询界面
     showSearch();
 
     // 显示历史领养记录
@@ -583,10 +566,12 @@ function initScanPage() {
         list.innerHTML = history.map(code => {
             const o = getOrderByCode(code);
             if (!o) return '';
+            const animal = 查找动物(o.animalId);
+            const 图标 = animal ? animal.图标 : '🐚';
             return `
                 <a href="scan.html?code=${encodeURIComponent(code)}" class="flex items-center justify-between bg-ocean-50 hover:bg-ocean-100 px-4 py-3 rounded-lg">
                     <div class="flex items-center gap-3">
-                        <span class="text-2xl">${o.animalEmoji}</span>
+                        <span class="text-2xl">${图标}</span>
                         <div>
                             <div class="font-medium text-ocean-900 text-sm">${o.customName}</div>
                             <div class="text-xs text-gray-500">${code}</div>
@@ -609,7 +594,6 @@ function initScanPage() {
             return;
         }
         err.classList.add('hidden');
-        // 跳转到带参链接
         window.location.href = 'scan.html?code=' + encodeURIComponent(code);
     });
     document.getElementById('code-input').addEventListener('keydown', e => {
@@ -617,26 +601,31 @@ function initScanPage() {
     });
 }
 
-// 显示查询界面
 function showSearch() {
     document.getElementById('view-search').classList.remove('hidden');
     document.getElementById('view-detail').classList.add('hidden');
 }
 
-// 显示领养详情
 function showDetail(order) {
     document.getElementById('view-search').classList.add('hidden');
     document.getElementById('view-detail').classList.remove('hidden');
 
-    const animal = ANIMALS.find(a => a.id === order.animalId) || ANIMALS[0];
+    const animal = 查找动物(order.animalId);
+    if (!animal) {
+        document.getElementById('detail-name').textContent = '动物档案丢失';
+        return;
+    }
+
+    // 取物种特征(年龄、体长)
+    const 特征 = 物种特征[animal.种类] || { 年龄区间: [1, 10], 成年体长: '—' };
 
     // 顶部基本信息
-    document.getElementById('detail-emoji').textContent = animal.emoji;
+    document.getElementById('detail-emoji').textContent = animal.图标;
     document.getElementById('detail-name').textContent = order.customName;
-    document.getElementById('detail-species').textContent = animal.species + ' · ' + animal.desc;
+    document.getElementById('detail-species').textContent = animal.种类 + ' · ' + animal.最近活动;
     document.getElementById('detail-age').textContent =
-        Math.floor(randomBetween(animal.ageRange[0], animal.ageRange[1])) + ' 岁';
-    document.getElementById('detail-size').textContent = animal.sizeRange[1];
+        Math.floor(randomBetween(特征.年龄区间[0], 特征.年龄区间[1])) + ' 岁';
+    document.getElementById('detail-size').textContent = 特征.成年体长;
     document.getElementById('detail-code').textContent = order.code;
 
     // 右侧领养信息
@@ -647,11 +636,11 @@ function showDetail(order) {
     document.getElementById('info-days').textContent = days + ' 天';
     document.getElementById('info-actions').textContent = Math.max(1, Math.floor(days / 7) + 2);
 
-    // 实时位置:每 30 秒小幅刷新一次
-    refreshLocation(animal, order);
-    setInterval(() => refreshLocation(animal, order), 30000);
+    // 实时位置(基于 JSON 初始坐标小幅随机偏移)
+    refreshLocation(animal);
+    setInterval(() => refreshLocation(animal), 30000);
 
-    // 移动地图坐标点(伪随机)
+    // 地图标记点漂移
     setInterval(() => {
         const pin = document.getElementById('map-pin');
         if (!pin) return;
@@ -659,13 +648,12 @@ function showDetail(order) {
         pin.style.left = (30 + Math.random() * 40) + '%';
     }, 5000);
 
-    // 保护日记
-    renderDiary(animal, order);
+    // 保护日记:直接渲染 JSON 提供的成长日记
+    renderDiary(animal);
 
     // 分享按钮:复制当前链接
     document.getElementById('share-btn').addEventListener('click', () => {
         const url = window.location.href;
-        // 兼容更广的复制方案
         if (navigator.clipboard) {
             navigator.clipboard.writeText(url).then(() => showToast('✓ 链接已复制'));
         } else {
@@ -679,21 +667,29 @@ function showDetail(order) {
         }
     });
 
-    // 返回查询
     document.getElementById('back-search').addEventListener('click', () => {
         window.location.href = 'scan.html';
     });
 }
 
-// 刷新位置面板(每次调用都会有轻微变化,模拟实时跟踪)
-function refreshLocation(animal, order) {
-    const depth = randomBetween(animal.depthRange[0], animal.depthRange[1]);
-    const lat = (parseFloat(order.location.lat) + (Math.random() - 0.5) * 0.1).toFixed(4);
-    const lng = (parseFloat(order.location.lng) + (Math.random() - 0.5) * 0.1).toFixed(4);
-    document.getElementById('loc-area').textContent = animal.area;
-    document.getElementById('loc-depth').textContent = depth.toFixed(0) + ' 米';
+// 刷新位置面板:每次调用产生轻微变化,模拟实时跟踪
+function refreshLocation(animal) {
+    const 位置 = animal.当前位置 || {};
+    const baseLat = parseFloat(位置.纬度) || 0;
+    const baseLng = parseFloat(位置.经度) || 0;
+    const lat = (baseLat + (Math.random() - 0.5) * 0.1).toFixed(4);
+    const lng = (baseLng + (Math.random() - 0.5) * 0.1).toFixed(4);
+
+    document.getElementById('loc-area').textContent = 位置.海域 || animal.保护区;
+    document.getElementById('loc-depth').textContent = 位置.水深 || '—';
+
+    // 经纬度按南北/东西方向格式化展示
+    const 纬度方向 = parseFloat(lat) >= 0 ? '北纬' : '南纬';
+    const 经度方向 = parseFloat(lng) >= 0 ? '东经' : '西经';
     document.getElementById('loc-coords').textContent =
-        '北纬 ' + lat + '° / 东经 ' + lng + '°';
+        纬度方向 + ' ' + Math.abs(parseFloat(lat)).toFixed(4) + '° / ' +
+        经度方向 + ' ' + Math.abs(parseFloat(lng)).toFixed(4) + '°';
+
     const now = new Date();
     document.getElementById('loc-updated').textContent =
         now.getHours().toString().padStart(2, '0') + ':' +
@@ -701,48 +697,27 @@ function refreshLocation(animal, order) {
         now.getSeconds().toString().padStart(2, '0');
 }
 
-// 渲染保护日记时间线
-function renderDiary(animal, order) {
-    // 日记内容池,根据动物习性自动生成
-    const templates = [
-        { icon: '🌅', title: '清晨巡护', content: '今天清晨,志愿者在 {area} 发现 {name} 正在进食,状态良好。' },
-        { icon: '📡', title: '信号定位', content: '追踪标签传回最新位置,{name} 正在向更深海域迁徙,水深约 {depth}。' },
-        { icon: '🏥', title: '健康检查', content: '本周完成例行健康监测,{name} 各项指标正常,体重稳定增长。' },
-        { icon: '🌊', title: '环境改善', content: '在 {area} 海域完成了一次海洋垃圾清理行动,为 {name} 营造更好的栖息环境。' },
-        { icon: '👥', title: '科普分享', content: '我们用 {name} 的故事举办了一场线下科普,有 60 多个小朋友参与。' },
-        { icon: '🔔', title: '紧急救援', content: '附近渔船误捕,救助队及时介入,{name} 已安全放归。' },
-        { icon: '🌙', title: '夜间观测', content: '夜潜小组记录到 {name} 与同伴的群体活动,这种社交行为令人欣慰。' }
-    ];
-
-    // 从领养日开始,生成最近 5 条日记
+// 渲染保护日记:优先使用 JSON 提供的成长日记
+function renderDiary(animal) {
     const list = document.getElementById('diary-list');
-    const entries = [];
-    const baseTime = order.createdAt;
-    const now = Date.now();
-    const diaryCount = Math.min(5, Math.max(1, Math.floor((now - baseTime) / (24 * 3600 * 1000)) + 1));
+    const 日记 = (animal.成长日记 || []).slice();
 
-    for (let i = 0; i < diaryCount; i++) {
-        const t = templates[(order.code.length + i) % templates.length];
-        const time = now - i * (24 * 3600 * 1000);
-        entries.push({
-            time,
-            icon: t.icon,
-            title: t.title,
-            content: t.content
-                .replace('{area}', animal.area)
-                .replace('{name}', order.customName)
-                .replace('{depth}', Math.floor(randomBetween(animal.depthRange[0], animal.depthRange[1])) + ' 米')
-        });
+    if (日记.length === 0) {
+        list.innerHTML = '<p class="text-gray-500 text-center py-6">这位小伙伴还没有日记记录</p>';
+        return;
     }
 
-    list.innerHTML = entries.map(e => `
+    // 给每条日记配一个图标(按顺序循环)
+    const 图标池 = ['📝', '🌅', '📡', '🏥', '🌊', '👥', '🔔', '🌙', '⭐'];
+
+    list.innerHTML = 日记.map((e, i) => `
         <div class="diary-item">
             <div class="flex items-center gap-2 mb-1">
-                <span class="text-xl">${e.icon}</span>
-                <span class="font-bold text-ocean-900">${e.title}</span>
-                <span class="text-xs text-gray-500 ml-auto">${formatDate(e.time)}</span>
+                <span class="text-xl">${图标池[i % 图标池.length]}</span>
+                <span class="font-bold text-ocean-900">${e.标题}</span>
+                <span class="text-xs text-gray-500 ml-auto">${e.日期}</span>
             </div>
-            <p class="text-sm text-gray-700 leading-relaxed pl-7">${e.content}</p>
+            <p class="text-sm text-gray-700 leading-relaxed pl-7">${e.内容}</p>
         </div>
     `).join('');
 }
