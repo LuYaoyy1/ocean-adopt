@@ -53,9 +53,7 @@ const 玩偶标签池 = ['新品上市', '环保材质', '濒危关注', '亲子
 
 // 异步加载动物数据库
 function loadAnimalDB() {
-    // 已加载就直接返回
     if (ANIMAL_DB.length > 0) return Promise.resolve(ANIMAL_DB);
-    // 正在加载就复用同一个 Promise
     if (_loadPromise) return _loadPromise;
 
     _loadPromise = fetch('animals.json')
@@ -65,17 +63,6 @@ function loadAnimalDB() {
         })
         .then(数据 => {
             ANIMAL_DB = 数据.动物列表 || [];
-            // 同步生成玩偶商品(基于数据库)
-            PLUSH_PRODUCTS = ANIMAL_DB.map((a, i) => ({
-                id: 'plush-' + a.id,
-                type: 'plush',
-                animalId: a.id,
-                emoji: a.图标,
-                name: a.种类 + '毛绒玩偶',
-                desc: a.最近活动,
-                price: 玩偶价格池[i % 玩偶价格池.length],
-                tag: 玩偶标签池[i % 玩偶标签池.length]
-            }));
             return ANIMAL_DB;
         })
         .catch(错误 => {
@@ -85,6 +72,79 @@ function loadAnimalDB() {
         });
 
     return _loadPromise;
+}
+
+// 定制卡价格(可被 products.json 覆盖)
+let CARD_PRICE = 99;
+// products.json 中的原始商品列表(若存在)
+let ADMIN_PRODUCTS = null;
+// 后台上传的收款码:{ wechat: 'data:...', alipay: 'data:...' }
+let PAYMENT_QR = null;
+let _productOverridePromise = null;
+
+// 异步尝试加载后台导出的 products.json
+function loadProductOverride() {
+    if (_productOverridePromise) return _productOverridePromise;
+
+    _productOverridePromise = fetch('products.json')
+        .then(响应 => {
+            // 404 / 没文件等情况:静默回落,不报错
+            if (!响应.ok) return null;
+            return 响应.json();
+        })
+        .then(数据 => {
+            if (数据 && Array.isArray(数据.商品列表)) {
+                ADMIN_PRODUCTS = 数据.商品列表.filter(p => p.上架 !== false);
+                console.log('[蓝海守护] 已加载后台商品库,共 ' + ADMIN_PRODUCTS.length + ' 项');
+            }
+            if (数据 && 数据.收款码 && (数据.收款码.wechat || 数据.收款码.alipay)) {
+                PAYMENT_QR = 数据.收款码;
+                console.log('[蓝海守护] 已加载收款码');
+            }
+            return ADMIN_PRODUCTS;
+        })
+        .catch(() => null);  // 加载失败也静默回落
+
+    return _productOverridePromise;
+}
+
+// 根据 ADMIN_PRODUCTS 与 ANIMAL_DB 合并出最终 PLUSH_PRODUCTS / CARD_PRICE
+function 构建商品列表() {
+    const 类型标签 = { plush: '玩偶', package: '套餐' };
+
+    if (ADMIN_PRODUCTS && ADMIN_PRODUCTS.length > 0) {
+        // 优先用后台导出的商品
+        const card = ADMIN_PRODUCTS.find(p => p.类型 === 'card');
+        if (card) CARD_PRICE = card.价格;
+
+        PLUSH_PRODUCTS = ADMIN_PRODUCTS
+            .filter(p => p.类型 === 'plush' || p.类型 === 'package')
+            .map(p => ({
+                id: p.id,
+                type: p.类型,
+                animalId: null,
+                emoji: p.图标 || '📦',
+                image: p.图片 || '',
+                name: p.名称,
+                desc: p.描述 || '',
+                price: p.价格,
+                tag: 类型标签[p.类型] || '商品',
+                stock: p.库存
+            }));
+    } else {
+        // 回落:从动物数据库派生默认玩偶
+        PLUSH_PRODUCTS = ANIMAL_DB.map((a, i) => ({
+            id: 'plush-' + a.id,
+            type: 'plush',
+            animalId: a.id,
+            emoji: a.图标,
+            image: '',
+            name: a.种类 + '毛绒玩偶',
+            desc: a.最近活动,
+            price: 玩偶价格池[i % 玩偶价格池.length],
+            tag: 玩偶标签池[i % 玩偶标签池.length]
+        }));
+    }
 }
 
 // 数据加载失败时显示一个全局横幅提示
@@ -188,6 +248,14 @@ async function initProductPage() {
     await loadAnimalDB();
     if (ANIMAL_DB.length === 0) return;
 
+    // 尝试加载后台导出的商品库;不存在则静默回落到默认派生
+    await loadProductOverride();
+    构建商品列表();
+
+    // 把定制卡价格写入页面
+    const 价格元素 = document.getElementById('card-price');
+    if (价格元素) 价格元素.textContent = '¥ ' + CARD_PRICE.toFixed(2);
+
     // 定制卡片状态:默认选第一只
     const state = {
         animal: ANIMAL_DB[0],
@@ -247,7 +315,7 @@ async function initProductPage() {
                 customName: state.name,
                 receiver: state.receiver || '朋友',
                 message: state.message || '愿这片蓝色,永远清澈',
-                price: 99,
+                price: CARD_PRICE,
                 qty: 1
             });
             setCart(cart);
@@ -255,41 +323,52 @@ async function initProductPage() {
         });
     }
 
-    // ---- 4.5 渲染玩偶列表 ----
+    // ---- 4.5 渲染玩偶 + 套餐列表 ----
     const plushWrap = document.getElementById('plush-list');
     if (plushWrap) {
-        plushWrap.innerHTML = PLUSH_PRODUCTS.map(p => `
-            <div class="bg-white rounded-2xl shadow product-card overflow-hidden">
-                <div class="aspect-square bg-gradient-to-br from-ocean-100 to-ocean-300 flex items-center justify-center relative">
-                    <span class="text-7xl">${p.emoji}</span>
-                    <span class="absolute top-3 left-3 bg-white/90 text-ocean-700 text-xs px-2 py-1 rounded-full">${p.tag}</span>
-                </div>
-                <div class="p-4">
-                    <h3 class="font-bold text-ocean-900">${p.name}</h3>
-                    <p class="text-xs text-gray-500 mt-1 line-clamp-2">${p.desc}</p>
-                    <div class="flex items-center justify-between mt-3">
-                        <span class="text-lg font-bold text-ocean-600">¥ ${p.price}</span>
-                        <button data-id="${p.id}" class="add-plush-btn bg-ocean-500 hover:bg-ocean-600 text-white text-sm px-4 py-1.5 rounded-full">
-                            加入
-                        </button>
+        if (PLUSH_PRODUCTS.length === 0) {
+            plushWrap.innerHTML = '<div class="col-span-full text-center text-gray-500 py-12">暂无在售商品</div>';
+        } else {
+            plushWrap.innerHTML = PLUSH_PRODUCTS.map(p => {
+                const 缺货 = typeof p.stock === 'number' && p.stock <= 0;
+                return `
+                <div class="bg-white rounded-2xl shadow product-card overflow-hidden">
+                    <div class="aspect-square bg-gradient-to-br from-ocean-100 to-ocean-300 flex items-center justify-center relative">
+                        ${p.image
+                            ? `<img src="${p.image}" alt="${p.name}" class="w-full h-full object-cover">`
+                            : `<span class="text-7xl">${p.emoji}</span>`}
+                        <span class="absolute top-3 left-3 bg-white/90 text-ocean-700 text-xs px-2 py-1 rounded-full">${p.tag}</span>
+                        ${缺货 ? '<div class="absolute inset-0 bg-black/40 flex items-center justify-center"><span class="text-white font-bold">已售罄</span></div>' : ''}
                     </div>
-                </div>
-            </div>
-        `).join('');
-        plushWrap.querySelectorAll('.add-plush-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const p = PLUSH_PRODUCTS.find(x => x.id === btn.dataset.id);
-                const cart = getCart();
-                const exist = cart.find(x => x.id === p.id);
-                if (exist) {
-                    exist.qty += 1;
-                } else {
-                    cart.push({ ...p, qty: 1 });
-                }
-                setCart(cart);
-                showToast('✓ 已加入购物车');
+                    <div class="p-4">
+                        <h3 class="font-bold text-ocean-900">${p.name}</h3>
+                        <p class="text-xs text-gray-500 mt-1 line-clamp-2">${p.desc}</p>
+                        <div class="flex items-center justify-between mt-3">
+                            <span class="text-lg font-bold text-ocean-600">¥ ${p.price}</span>
+                            <button data-id="${p.id}" ${缺货 ? 'disabled' : ''}
+                                class="add-plush-btn ${缺货 ? 'bg-gray-300 cursor-not-allowed' : 'bg-ocean-500 hover:bg-ocean-600'} text-white text-sm px-4 py-1.5 rounded-full">
+                                ${缺货 ? '售罄' : '加入'}
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            plushWrap.querySelectorAll('.add-plush-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const p = PLUSH_PRODUCTS.find(x => x.id === btn.dataset.id);
+                    const cart = getCart();
+                    const exist = cart.find(x => x.id === p.id);
+                    if (exist) {
+                        exist.qty += 1;
+                    } else {
+                        cart.push({ ...p, qty: 1 });
+                    }
+                    setCart(cart);
+                    showToast('✓ 已加入购物车');
+                });
             });
-        });
+        }
     }
 
     // ---- 4.6 Tab 切换 ----
@@ -317,6 +396,8 @@ async function initProductPage() {
    ============================================================ */
 async function initOrderPage() {
     await loadAnimalDB();
+    // 同步加载后台收款码(失败也无所谓,会回落到演示模式)
+    await loadProductOverride();
 
     // ---- 5.1 渲染购物车 ----
     function renderCart() {
@@ -424,7 +505,7 @@ async function initOrderPage() {
 
     document.getElementById('back-cart').addEventListener('click', () => showStep(1));
 
-    // ---- 5.4 模拟支付 ----
+    // ---- 5.4 支付:有收款码走真实扫码模式,没有走演示模式 ----
     document.getElementById('go-pay').addEventListener('click', () => {
         const name = document.getElementById('buyer-name').value.trim();
         const phone = document.getElementById('buyer-phone').value.trim();
@@ -433,10 +514,73 @@ async function initOrderPage() {
         if (!/^1\d{10}$/.test(phone)) return showToast('请填写正确的手机号');
         if (!address) return showToast('请填写收货地址');
 
+        const cart = getCart();
+        const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+        const 支付方式 = document.querySelector('input[name="pay"]:checked').value;
+        const 二维码 = PAYMENT_QR ? PAYMENT_QR[支付方式] : '';
+        const buyer = { name, phone, address };
+
+        if (二维码) {
+            显示扫码支付弹窗(支付方式, 二维码, total, buyer);
+        } else {
+            显示演示支付弹窗(buyer);
+        }
+    });
+
+    // ---- 5.4a 真实扫码支付弹窗 ----
+    function 显示扫码支付弹窗(方式, 二维码, 金额, buyer) {
         const modal = document.getElementById('pay-modal');
-        const bar = document.getElementById('pay-progress');
+        const 显示名 = 方式 === 'wechat' ? '微信' : '支付宝';
+        const 图标 = 方式 === 'wechat' ? '💚' : '💙';
+        const 边框色 = 方式 === 'wechat' ? 'border-green-400' : 'border-blue-400';
+        const 按钮色 = 方式 === 'wechat' ? 'bg-green-500 hover:bg-green-600' : 'bg-blue-500 hover:bg-blue-600';
+
+        modal.querySelector('.bg-white').innerHTML = `
+            <div class="text-4xl mb-2">${图标}</div>
+            <h3 class="font-bold text-lg mb-1">${显示名} 扫码支付</h3>
+            <div class="text-3xl font-bold text-ocean-600 mb-4">¥ ${金额.toFixed(2)}</div>
+            <div class="bg-white p-3 rounded-xl inline-block mb-4 border-4 ${边框色}">
+                <img src="${二维码}" alt="${显示名}收款码" class="w-56 h-56 object-contain">
+            </div>
+            <p class="text-sm text-gray-700 mb-2">请打开 <strong>${显示名}</strong>,扫描上方二维码完成支付</p>
+            <p class="text-xs text-orange-600 mb-5">⚠️ 完成支付后请点击下方按钮提交订单</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button id="btn-cancel-pay" class="bg-gray-100 hover:bg-gray-200 py-3 rounded-full text-sm font-medium">
+                    取消
+                </button>
+                <button id="btn-confirm-paid" class="${按钮色} text-white py-3 rounded-full text-sm font-medium">
+                    我已完成付款
+                </button>
+            </div>
+            <p class="text-xs text-gray-400 mt-3">订单将进入「待核对」状态,管理员核实到账后会通过短信/邮件通知您发货</p>
+        `;
         modal.classList.remove('hidden');
-        bar.style.width = '0%';
+
+        document.getElementById('btn-cancel-pay').addEventListener('click', () => {
+            modal.classList.add('hidden');
+        });
+        document.getElementById('btn-confirm-paid').addEventListener('click', () => {
+            modal.classList.add('hidden');
+            // 用户自报已付款,订单初始状态为 pending(待管理员核对)
+            finishOrder(buyer, 'pending');
+        });
+    }
+
+    // ---- 5.4b 演示模式支付弹窗(没有收款码时回落) ----
+    function 显示演示支付弹窗(buyer) {
+        const modal = document.getElementById('pay-modal');
+        modal.querySelector('.bg-white').innerHTML = `
+            <div class="text-5xl mb-4 animate-pulse">💳</div>
+            <h3 class="font-bold text-lg mb-2">支付处理中</h3>
+            <p class="text-sm text-gray-600 mb-4">正在为您完成爱心捐助...</p>
+            <div class="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                <div id="pay-progress" class="bg-ocean-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <p class="text-xs text-gray-400 mt-3">本站为演示项目,不会发生真实扣款</p>
+        `;
+        modal.classList.remove('hidden');
+
+        const bar = document.getElementById('pay-progress');
         let p = 0;
         const timer = setInterval(() => {
             p += 20;
@@ -445,14 +589,14 @@ async function initOrderPage() {
                 clearInterval(timer);
                 setTimeout(() => {
                     modal.classList.add('hidden');
-                    finishOrder({ name, phone, address });
+                    finishOrder(buyer, 'paid');
                 }, 400);
             }
         }, 300);
-    });
+    }
 
     // ---- 5.5 完成订单:生成领养码、保存订单、显示二维码 ----
-    function finishOrder(buyer) {
+    function finishOrder(buyer, status) {
         const cart = getCart();
         const firstItem = cart[0];
         const animal = 查找动物(firstItem.animalId) || ANIMAL_DB[0];
@@ -473,7 +617,8 @@ async function initOrderPage() {
             customName,
             items: cart,
             total,
-            createdAt: Date.now()
+            createdAt: Date.now(),
+            status: status || 'paid'  // 真实扫码模式为 pending,演示模式为 paid
         };
         saveOrder(order);
 
@@ -485,6 +630,21 @@ async function initOrderPage() {
         }
 
         setCart([]);
+
+        // 根据订单状态调整完成页标题
+        const 成功视图 = document.getElementById('view-success');
+        const 标题元素 = 成功视图.querySelector('h1');
+        const 副标题元素 = 标题元素 ? 标题元素.nextElementSibling : null;
+        const 图标容器 = 标题元素 ? 标题元素.previousElementSibling : null;
+        if (order.status === 'pending') {
+            if (图标容器) 图标容器.textContent = '⏳';
+            if (标题元素) 标题元素.textContent = '订单已提交';
+            if (副标题元素) 副标题元素.textContent = '请等待我们核对到账,核实后会通知您发货';
+        } else {
+            if (图标容器) 图标容器.textContent = '🎉';
+            if (标题元素) 标题元素.textContent = '领养成功';
+            if (副标题元素) 副标题元素.textContent = '感谢您为海洋送上的这份温柔';
+        }
 
         // 填充成功页
         document.getElementById('success-emoji').textContent = animal.图标;
