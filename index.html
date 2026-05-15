@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>蓝海守护 | 海洋动物领养计划</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+    <script>
+        // 扩展 Tailwind 主题色
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        ocean: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-b from-ocean-50 to-ocean-100 min-h-screen">
+
+    <!-- 顶部导航栏 -->
+    <nav class="bg-white/80 backdrop-blur-md shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <a href="index.html" class="flex items-center gap-2">
+                    <span class="text-3xl">🐋</span>
+                    <span class="text-xl font-bold text-ocean-700">蓝海守护</span>
+                </a>
+                <!-- 桌面端菜单 -->
+                <div class="hidden md:flex items-center gap-8">
+                    <a href="index.html" class="text-ocean-700 font-medium hover:text-ocean-500">首页</a>
+                    <a href="product.html" class="text-gray-600 hover:text-ocean-500">领养商城</a>
+                    <a href="order.html" class="text-gray-600 hover:text-ocean-500 relative">
+                        购物车
+                        <span id="cart-count" class="absolute -top-2 -right-4 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center hidden">0</span>
+                    </a>
+                    <a href="scan.html" class="text-gray-600 hover:text-ocean-500">扫码查看</a>
+                </div>
+                <!-- 移动端菜单按钮 -->
+                <button id="menu-btn" class="md:hidden text-ocean-700 text-2xl">☰</button>
+            </div>
+            <!-- 移动端折叠菜单 -->
+            <div id="mobile-menu" class="hidden md:hidden pb-4 space-y-2">
+                <a href="index.html" class="block py-2 text-ocean-700">首页</a>
+                <a href="product.html" class="block py-2 text-gray-600">领养商城</a>
+                <a href="order.html" class="block py-2 text-gray-600">购物车</a>
+                <a href="scan.html" class="block py-2 text-gray-600">扫码查看</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero 主视觉 -->
+    <section class="relative overflow-hidden">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
+            <div class="grid md:grid-cols-2 gap-12 items-center">
+                <div class="space-y-6">
+                    <span class="inline-block bg-ocean-200 text-ocean-800 px-4 py-1 rounded-full text-sm font-medium">🌊 公益领养计划</span>
+                    <h1 class="text-4xl md:text-6xl font-bold text-ocean-900 leading-tight">
+                        给海洋一个<br>
+                        <span class="text-ocean-500">温柔的拥抱</span>
+                    </h1>
+                    <p class="text-lg text-gray-700 leading-relaxed">
+                        通过线上领养海洋动物,您将获得专属领养码与实时保护日记,
+                        每一笔领养费用将用于真实的海洋生物救助行动。
+                    </p>
+                    <div class="flex flex-wrap gap-4">
+                        <a href="product.html" class="bg-ocean-500 hover:bg-ocean-600 text-white px-8 py-3 rounded-full font-medium shadow-lg shadow-ocean-300 transition transform hover:-translate-y-0.5">
+                            立即领养 →
+                        </a>
+                        <a href="scan.html" class="bg-white text-ocean-700 px-8 py-3 rounded-full font-medium border border-ocean-300 hover:bg-ocean-50 transition">
+                            查看领养
+                        </a>
+                    </div>
+                    <!-- 数据统计 -->
+                    <div class="grid grid-cols-3 gap-4 pt-6 border-t border-ocean-200">
+                        <div>
+                            <div class="text-2xl md:text-3xl font-bold text-ocean-600">12,580</div>
+                            <div class="text-sm text-gray-600">已领养动物</div>
+                        </div>
+                        <div>
+                            <div class="text-2xl md:text-3xl font-bold text-ocean-600">86</div>
+                            <div class="text-sm text-gray-600">保护海域</div>
+                        </div>
+                        <div>
+                            <div class="text-2xl md:text-3xl font-bold text-ocean-600">¥320万</div>
+                            <div class="text-sm text-gray-600">公益基金</div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Hero 插图 -->
+                <div class="relative">
+                    <div class="aspect-square bg-gradient-to-br from-ocean-300 to-ocean-500 rounded-full flex items-center justify-center shadow-2xl shadow-ocean-300 wave-animation">
+                        <span class="text-9xl md:text-[12rem]">🐳</span>
+                    </div>
+                    <!-- 漂浮气泡 -->
+                    <div class="absolute top-10 -left-4 bg-white p-3 rounded-2xl shadow-lg float-animation">
+                        <span class="text-3xl">🐠</span>
+                    </div>
+                    <div class="absolute bottom-10 -right-4 bg-white p-3 rounded-2xl shadow-lg float-animation" style="animation-delay: 1s">
+                        <span class="text-3xl">🐢</span>
+                    </div>
+                    <div class="absolute top-1/2 right-0 bg-white p-3 rounded-2xl shadow-lg float-animation" style="animation-delay: 2s">
+                        <span class="text-3xl">🐙</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 特色板块 -->
+    <section class="bg-white py-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 class="text-3xl md:text-4xl font-bold text-center text-ocean-900 mb-12">领养流程</h2>
+            <div class="grid md:grid-cols-4 gap-8">
+                <div class="text-center space-y-3">
+                    <div class="w-16 h-16 bg-ocean-100 text-ocean-600 rounded-full flex items-center justify-center text-3xl mx-auto">1</div>
+                    <h3 class="font-bold text-lg">选择动物</h3>
+                    <p class="text-gray-600 text-sm">从濒危海洋动物中挑选您的领养对象</p>
+                </div>
+                <div class="text-center space-y-3">
+                    <div class="w-16 h-16 bg-ocean-100 text-ocean-600 rounded-full flex items-center justify-center text-3xl mx-auto">2</div>
+                    <h3 class="font-bold text-lg">定制卡片</h3>
+                    <p class="text-gray-600 text-sm">写下专属祝福,生成独一无二的领养卡</p>
+                </div>
+                <div class="text-center space-y-3">
+                    <div class="w-16 h-16 bg-ocean-100 text-ocean-600 rounded-full flex items-center justify-center text-3xl mx-auto">3</div>
+                    <h3 class="font-bold text-lg">完成支付</h3>
+                    <p class="text-gray-600 text-sm">爱心捐助直接用于海洋保护行动</p>
+                </div>
+                <div class="text-center space-y-3">
+                    <div class="w-16 h-16 bg-ocean-100 text-ocean-600 rounded-full flex items-center justify-center text-3xl mx-auto">4</div>
+                    <h3 class="font-bold text-lg">扫码追踪</h3>
+                    <p class="text-gray-600 text-sm">实时查看动物动态与保护日记</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 海洋动物展示 -->
+    <section class="py-16 bg-gradient-to-b from-ocean-100 to-ocean-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 class="text-3xl md:text-4xl font-bold text-center text-ocean-900 mb-4">守护的小伙伴</h2>
+            <p class="text-center text-gray-700 mb-12">每一个生命都值得被温柔以待</p>
+            <div id="animal-preview" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
+                <!-- 动物卡片由 JS 渲染 -->
+            </div>
+            <div class="text-center mt-10">
+                <a href="product.html" class="inline-block bg-ocean-600 hover:bg-ocean-700 text-white px-8 py-3 rounded-full font-medium shadow-lg transition">
+                    查看全部领养商品 →
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 页脚 -->
+    <footer class="bg-ocean-900 text-ocean-100 py-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
+            <div class="flex items-center justify-center gap-2">
+                <span class="text-2xl">🐋</span>
+                <span class="text-xl font-bold">蓝海守护</span>
+            </div>
+            <p class="text-sm text-ocean-300">保护海洋,从一次温柔的领养开始</p>
+            <p class="text-xs text-ocean-400">© 2026 蓝海守护公益计划 | 本站为演示项目</p>
+        </div>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        // 渲染首页动物预览
+        renderAnimalPreview();
+        // 更新购物车数量
+        updateCartCount();
+        // 移动端菜单切换
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            document.getElementById('mobile-menu').classList.toggle('hidden');
+        });
+    </script>
+</body>
+</html>

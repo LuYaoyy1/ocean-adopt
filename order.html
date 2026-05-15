@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>购物车与结算 | 蓝海守护</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+    <!-- 引入二维码生成库 -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        ocean: {
+                            50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd',
+                            300: '#7dd3fc', 400: '#38bdf8', 500: '#0ea5e9',
+                            600: '#0284c7', 700: '#0369a1', 800: '#075985', 900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-b from-ocean-50 to-ocean-100 min-h-screen">
+
+    <!-- 顶部导航 -->
+    <nav class="bg-white/80 backdrop-blur-md shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <a href="index.html" class="flex items-center gap-2">
+                    <span class="text-3xl">🐋</span>
+                    <span class="text-xl font-bold text-ocean-700">蓝海守护</span>
+                </a>
+                <div class="hidden md:flex items-center gap-8">
+                    <a href="index.html" class="text-gray-600 hover:text-ocean-500">首页</a>
+                    <a href="product.html" class="text-gray-600 hover:text-ocean-500">领养商城</a>
+                    <a href="order.html" class="text-ocean-700 font-medium relative">
+                        购物车
+                        <span id="cart-count" class="absolute -top-2 -right-4 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center hidden">0</span>
+                    </a>
+                    <a href="scan.html" class="text-gray-600 hover:text-ocean-500">扫码查看</a>
+                </div>
+                <button id="menu-btn" class="md:hidden text-ocean-700 text-2xl">☰</button>
+            </div>
+            <div id="mobile-menu" class="hidden md:hidden pb-4 space-y-2">
+                <a href="index.html" class="block py-2 text-gray-600">首页</a>
+                <a href="product.html" class="block py-2 text-gray-600">领养商城</a>
+                <a href="order.html" class="block py-2 text-ocean-700">购物车</a>
+                <a href="scan.html" class="block py-2 text-gray-600">扫码查看</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 步骤指示器 -->
+    <div class="max-w-4xl mx-auto px-4 pt-8">
+        <div class="flex items-center justify-between mb-8">
+            <div id="step-1" class="step-item flex-1 text-center">
+                <div class="step-circle w-10 h-10 rounded-full bg-ocean-500 text-white flex items-center justify-center mx-auto font-bold">1</div>
+                <div class="text-xs mt-2 text-ocean-700 font-medium">购物车</div>
+            </div>
+            <div class="flex-1 h-0.5 bg-gray-300 mx-2"></div>
+            <div id="step-2" class="step-item flex-1 text-center">
+                <div class="step-circle w-10 h-10 rounded-full bg-gray-300 text-gray-600 flex items-center justify-center mx-auto font-bold">2</div>
+                <div class="text-xs mt-2 text-gray-500">结算支付</div>
+            </div>
+            <div class="flex-1 h-0.5 bg-gray-300 mx-2"></div>
+            <div id="step-3" class="step-item flex-1 text-center">
+                <div class="step-circle w-10 h-10 rounded-full bg-gray-300 text-gray-600 flex items-center justify-center mx-auto font-bold">3</div>
+                <div class="text-xs mt-2 text-gray-500">领养完成</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 阶段一:购物车列表 -->
+    <section id="view-cart" class="max-w-4xl mx-auto px-4 pb-16">
+        <h1 class="text-2xl md:text-3xl font-bold text-ocean-900 mb-6">我的购物车</h1>
+        <!-- 空状态 -->
+        <div id="cart-empty" class="bg-white rounded-2xl p-12 text-center shadow hidden">
+            <div class="text-6xl mb-4">🌊</div>
+            <p class="text-gray-600 mb-4">购物车空空如也,先去挑选一份心意吧</p>
+            <a href="product.html" class="inline-block bg-ocean-500 hover:bg-ocean-600 text-white px-6 py-3 rounded-full font-medium">
+                去领养商城
+            </a>
+        </div>
+        <!-- 商品列表 -->
+        <div id="cart-list" class="space-y-4"></div>
+        <!-- 合计 + 下一步 -->
+        <div id="cart-footer" class="mt-6 bg-white rounded-2xl p-6 shadow hidden">
+            <div class="flex items-center justify-between mb-4">
+                <span class="text-gray-600">商品合计</span>
+                <span id="cart-total" class="text-2xl font-bold text-ocean-600">¥ 0.00</span>
+            </div>
+            <button id="go-checkout" class="w-full bg-ocean-500 hover:bg-ocean-600 text-white py-3 rounded-full font-medium shadow-lg shadow-ocean-300">
+                去结算 →
+            </button>
+        </div>
+    </section>
+
+    <!-- 阶段二:结算与支付 -->
+    <section id="view-checkout" class="max-w-4xl mx-auto px-4 pb-16 hidden">
+        <h1 class="text-2xl md:text-3xl font-bold text-ocean-900 mb-6">填写信息</h1>
+        <div class="grid lg:grid-cols-3 gap-6">
+            <!-- 收件信息表单 -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow space-y-5">
+                <h2 class="font-bold text-lg text-ocean-900">领养人信息</h2>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">姓名</label>
+                    <input id="buyer-name" type="text" placeholder="请填写您的姓名" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-ocean-400 focus:border-ocean-400 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">手机号</label>
+                    <input id="buyer-phone" type="tel" placeholder="11 位手机号" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-ocean-400 focus:border-ocean-400 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">收货地址</label>
+                    <textarea id="buyer-address" rows="2" placeholder="省 / 市 / 区 / 详细地址" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-ocean-400 focus:border-ocean-400 outline-none resize-none"></textarea>
+                </div>
+
+                <h2 class="font-bold text-lg text-ocean-900 pt-4 border-t">选择支付方式</h2>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="border border-ocean-300 bg-ocean-50 rounded-xl p-4 flex items-center gap-3 cursor-pointer">
+                        <input type="radio" name="pay" value="wechat" checked class="accent-ocean-500">
+                        <span class="text-2xl">💚</span>
+                        <span class="font-medium">微信支付</span>
+                    </label>
+                    <label class="border border-gray-200 rounded-xl p-4 flex items-center gap-3 cursor-pointer">
+                        <input type="radio" name="pay" value="alipay" class="accent-ocean-500">
+                        <span class="text-2xl">💙</span>
+                        <span class="font-medium">支付宝</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 订单摘要 -->
+            <div class="bg-white rounded-2xl p-6 shadow space-y-4 h-fit">
+                <h2 class="font-bold text-lg text-ocean-900">订单摘要</h2>
+                <div id="checkout-summary" class="space-y-2 text-sm"></div>
+                <div class="border-t pt-4">
+                    <div class="flex justify-between text-sm text-gray-600">
+                        <span>商品金额</span>
+                        <span id="sum-goods">¥ 0.00</span>
+                    </div>
+                    <div class="flex justify-between text-sm text-gray-600 mt-1">
+                        <span>运费</span>
+                        <span class="text-ocean-600">免运费</span>
+                    </div>
+                    <div class="flex justify-between font-bold text-lg mt-3 pt-3 border-t">
+                        <span>应付金额</span>
+                        <span id="sum-total" class="text-ocean-600">¥ 0.00</span>
+                    </div>
+                </div>
+                <button id="go-pay" class="w-full bg-ocean-500 hover:bg-ocean-600 text-white py-3 rounded-full font-medium shadow-lg shadow-ocean-300">
+                    立即支付
+                </button>
+                <button id="back-cart" class="w-full text-gray-500 hover:text-ocean-600 text-sm">← 返回购物车</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 支付中弹窗(模拟) -->
+    <div id="pay-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center">
+            <div class="text-5xl mb-4 animate-pulse">💳</div>
+            <h3 class="font-bold text-lg mb-2">支付处理中</h3>
+            <p class="text-sm text-gray-600 mb-4">正在为您完成爱心捐助...</p>
+            <div class="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                <div id="pay-progress" class="bg-ocean-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <p class="text-xs text-gray-400 mt-3">本站为演示项目,不会发生真实扣款</p>
+        </div>
+    </div>
+
+    <!-- 阶段三:领养完成 -->
+    <section id="view-success" class="max-w-3xl mx-auto px-4 pb-16 hidden">
+        <div class="bg-white rounded-3xl p-6 md:p-10 shadow-2xl">
+            <!-- 成功标题 -->
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 bg-ocean-100 rounded-full flex items-center justify-center text-5xl mx-auto mb-4">🎉</div>
+                <h1 class="text-2xl md:text-3xl font-bold text-ocean-900 mb-2">领养成功</h1>
+                <p class="text-gray-600 text-sm">感谢您为海洋送上的这份温柔</p>
+            </div>
+
+            <!-- 领养证书卡片 -->
+            <div class="bg-gradient-to-br from-ocean-500 to-ocean-800 rounded-2xl p-6 md:p-8 text-white relative overflow-hidden">
+                <div class="absolute -top-10 -right-10 text-9xl opacity-10 select-none">🌊</div>
+                <div class="relative z-10">
+                    <div class="flex items-center justify-between mb-6">
+                        <div>
+                            <div class="text-xs text-ocean-200 tracking-widest">蓝海守护</div>
+                            <div class="text-lg font-bold">海洋领养证书</div>
+                        </div>
+                        <div class="text-4xl" id="success-emoji">🐋</div>
+                    </div>
+                    <div class="space-y-2 text-sm">
+                        <p><span class="text-ocean-200">领养人:</span> <span id="success-buyer">—</span></p>
+                        <p><span class="text-ocean-200">领养动物:</span> <span id="success-animal">—</span></p>
+                        <p><span class="text-ocean-200">领养时间:</span> <span id="success-time">—</span></p>
+                    </div>
+                    <div class="mt-6 pt-6 border-t border-ocean-300/40">
+                        <div class="text-xs text-ocean-200 mb-1">您的专属领养码</div>
+                        <div id="success-code" class="text-2xl md:text-3xl font-bold tracking-widest">—</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 二维码区域 -->
+            <div class="mt-6 bg-ocean-50 rounded-2xl p-6 text-center">
+                <p class="text-sm text-ocean-800 mb-3 font-medium">扫描下方二维码,随时查看保护日记</p>
+                <div id="qrcode" class="inline-block bg-white p-3 rounded-xl shadow"></div>
+                <p class="text-xs text-gray-500 mt-3">或复制链接:<span id="success-url" class="text-ocean-600 break-all"></span></p>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6">
+                <a id="go-scan-page" href="#" class="bg-ocean-500 hover:bg-ocean-600 text-white py-3 rounded-full font-medium text-center">
+                    查看我的领养
+                </a>
+                <a href="product.html" class="bg-white border border-ocean-300 text-ocean-700 hover:bg-ocean-50 py-3 rounded-full font-medium text-center">
+                    继续领养
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <script src="app.js"></script>
+    <script>
+        // 初始化订单页面
+        initOrderPage();
+        updateCartCount();
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            document.getElementById('mobile-menu').classList.toggle('hidden');
+        });
+    </script>
+</body>
+</html>

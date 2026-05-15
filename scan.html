@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的领养 | 蓝海守护</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        ocean: {
+                            50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd',
+                            300: '#7dd3fc', 400: '#38bdf8', 500: '#0ea5e9',
+                            600: '#0284c7', 700: '#0369a1', 800: '#075985', 900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-b from-ocean-50 to-ocean-100 min-h-screen">
+
+    <!-- 顶部导航 -->
+    <nav class="bg-white/80 backdrop-blur-md shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <a href="index.html" class="flex items-center gap-2">
+                    <span class="text-3xl">🐋</span>
+                    <span class="text-xl font-bold text-ocean-700">蓝海守护</span>
+                </a>
+                <div class="hidden md:flex items-center gap-8">
+                    <a href="index.html" class="text-gray-600 hover:text-ocean-500">首页</a>
+                    <a href="product.html" class="text-gray-600 hover:text-ocean-500">领养商城</a>
+                    <a href="order.html" class="text-gray-600 hover:text-ocean-500 relative">
+                        购物车
+                        <span id="cart-count" class="absolute -top-2 -right-4 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center hidden">0</span>
+                    </a>
+                    <a href="scan.html" class="text-ocean-700 font-medium">扫码查看</a>
+                </div>
+                <button id="menu-btn" class="md:hidden text-ocean-700 text-2xl">☰</button>
+            </div>
+            <div id="mobile-menu" class="hidden md:hidden pb-4 space-y-2">
+                <a href="index.html" class="block py-2 text-gray-600">首页</a>
+                <a href="product.html" class="block py-2 text-gray-600">领养商城</a>
+                <a href="order.html" class="block py-2 text-gray-600">购物车</a>
+                <a href="scan.html" class="block py-2 text-ocean-700">扫码查看</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 查询界面 -->
+    <section id="view-search" class="max-w-2xl mx-auto px-4 py-12 hidden">
+        <div class="bg-white rounded-3xl p-6 md:p-10 shadow-xl">
+            <div class="text-center mb-6">
+                <div class="text-5xl mb-3">🔍</div>
+                <h1 class="text-2xl font-bold text-ocean-900">输入领养码</h1>
+                <p class="text-sm text-gray-600 mt-2">没有领养码?<a href="product.html" class="text-ocean-600 underline">先去领养一只</a></p>
+            </div>
+            <div class="space-y-4">
+                <input id="code-input" type="text" placeholder="例如:蓝鲸-202605-1234" class="w-full px-4 py-3 border border-gray-300 rounded-lg text-center text-lg tracking-widest focus:ring-2 focus:ring-ocean-400 focus:border-ocean-400 outline-none">
+                <button id="query-btn" class="w-full bg-ocean-500 hover:bg-ocean-600 text-white py-3 rounded-full font-medium shadow-lg shadow-ocean-300">
+                    查看我的领养
+                </button>
+                <div id="query-error" class="text-red-500 text-sm text-center hidden">没有找到对应的领养记录,请检查领养码是否正确</div>
+            </div>
+            <!-- 历史领养快捷入口 -->
+            <div id="history-zone" class="mt-8 pt-6 border-t hidden">
+                <h3 class="text-sm font-medium text-gray-700 mb-3">我的领养记录</h3>
+                <div id="history-list" class="space-y-2"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 领养详情界面 -->
+    <section id="view-detail" class="max-w-5xl mx-auto px-4 py-8 hidden">
+        <!-- 顶部:动物形象与基本信息 -->
+        <div class="bg-gradient-to-br from-ocean-500 to-ocean-800 rounded-3xl p-6 md:p-10 text-white shadow-2xl relative overflow-hidden mb-6">
+            <div class="absolute -top-10 -right-10 text-[15rem] opacity-10 select-none">🌊</div>
+            <div class="grid md:grid-cols-3 gap-6 items-center relative z-10">
+                <div class="text-center">
+                    <div id="detail-emoji" class="text-9xl mb-2 inline-block wave-animation">🐋</div>
+                    <span id="detail-status" class="inline-block bg-green-400 text-green-900 px-3 py-1 rounded-full text-xs font-bold">健康</span>
+                </div>
+                <div class="md:col-span-2 space-y-3">
+                    <div class="text-xs text-ocean-200 tracking-widest">您领养的小伙伴</div>
+                    <h1 id="detail-name" class="text-3xl md:text-5xl font-bold">蓝鲸 · 海洋</h1>
+                    <p id="detail-species" class="text-ocean-100">蓝鲸 / 须鲸科</p>
+                    <div class="grid grid-cols-3 gap-4 pt-4 border-t border-ocean-300/40">
+                        <div>
+                            <div class="text-xs text-ocean-200">年龄</div>
+                            <div id="detail-age" class="font-bold">—</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-ocean-200">体长</div>
+                            <div id="detail-size" class="font-bold">—</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-ocean-200">领养码</div>
+                            <div id="detail-code" class="font-bold text-sm">—</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid lg:grid-cols-3 gap-6">
+            <!-- 实时位置卡片 -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="font-bold text-lg text-ocean-900 flex items-center gap-2">
+                        <span>📍</span> 实时位置
+                    </h2>
+                    <span class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full flex items-center gap-1">
+                        <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                        实时
+                    </span>
+                </div>
+                <!-- 模拟地图 -->
+                <div id="map" class="relative bg-gradient-to-br from-ocean-200 via-ocean-300 to-ocean-500 rounded-xl h-64 md:h-80 overflow-hidden">
+                    <!-- 背景波纹 -->
+                    <div class="absolute inset-0 opacity-30">
+                        <div class="ripple-bg"></div>
+                    </div>
+                    <!-- 经纬度网格 -->
+                    <div class="absolute inset-0 grid-bg opacity-20"></div>
+                    <!-- 位置点 -->
+                    <div id="map-pin" class="absolute" style="top:50%;left:50%;transform:translate(-50%,-50%)">
+                        <div class="relative">
+                            <div class="absolute inset-0 bg-red-400 rounded-full animate-ping opacity-60" style="width:24px;height:24px"></div>
+                            <div class="relative w-6 h-6 bg-red-500 rounded-full border-2 border-white shadow-lg"></div>
+                        </div>
+                    </div>
+                    <!-- 坐标信息 -->
+                    <div class="absolute bottom-4 left-4 right-4 bg-white/90 backdrop-blur p-3 rounded-lg text-xs">
+                        <div class="flex justify-between">
+                            <span><strong>海域:</strong> <span id="loc-area">—</span></span>
+                            <span><strong>水深:</strong> <span id="loc-depth">—</span></span>
+                        </div>
+                        <div class="mt-1">
+                            <strong>经纬度:</strong> <span id="loc-coords">—</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-3 text-xs text-gray-500 flex justify-between">
+                    <span>数据每 30 秒自动刷新</span>
+                    <span>最近更新:<span id="loc-updated">刚刚</span></span>
+                </div>
+            </div>
+
+            <!-- 领养信息卡片 -->
+            <div class="bg-white rounded-2xl p-6 shadow space-y-4">
+                <h2 class="font-bold text-lg text-ocean-900 flex items-center gap-2">
+                    <span>💙</span> 领养信息
+                </h2>
+                <div class="space-y-3 text-sm">
+                    <div>
+                        <div class="text-gray-500 text-xs">领养人</div>
+                        <div id="info-buyer" class="font-medium">—</div>
+                    </div>
+                    <div>
+                        <div class="text-gray-500 text-xs">领养日期</div>
+                        <div id="info-date" class="font-medium">—</div>
+                    </div>
+                    <div>
+                        <div class="text-gray-500 text-xs">公益贡献</div>
+                        <div id="info-donate" class="font-medium text-ocean-600">—</div>
+                    </div>
+                    <div>
+                        <div class="text-gray-500 text-xs">守护天数</div>
+                        <div id="info-days" class="font-medium">—</div>
+                    </div>
+                </div>
+                <div class="pt-4 border-t">
+                    <div class="bg-ocean-50 rounded-lg p-3 text-xs text-ocean-800">
+                        ✨ 您的爱心已帮助该动物完成 <strong id="info-actions">3</strong> 次救助行动
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 保护日记 -->
+        <div class="mt-6 bg-white rounded-2xl p-6 shadow">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="font-bold text-lg text-ocean-900 flex items-center gap-2">
+                    <span>📔</span> 保护日记
+                </h2>
+                <span class="text-xs text-gray-500">由海洋保护志愿者记录</span>
+            </div>
+            <div id="diary-list" class="space-y-6"></div>
+        </div>
+
+        <!-- 底部按钮 -->
+        <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button id="share-btn" class="bg-ocean-500 hover:bg-ocean-600 text-white py-3 rounded-full font-medium">
+                分享给朋友
+            </button>
+            <a href="product.html" class="bg-white border border-ocean-300 text-ocean-700 hover:bg-ocean-50 py-3 rounded-full font-medium text-center">
+                领养更多动物
+            </a>
+            <button id="back-search" class="bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 py-3 rounded-full font-medium">
+                查看其它领养
+            </button>
+        </div>
+    </section>
+
+    <!-- 分享提示 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-ocean-700 text-white px-6 py-3 rounded-full shadow-xl opacity-0 pointer-events-none transition-all">
+        ✓ 链接已复制
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        // 初始化扫码查看页面
+        initScanPage();
+        updateCartCount();
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            document.getElementById('mobile-menu').classList.toggle('hidden');
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+/* ============================================
+   蓝海守护 自定义样式
+   补充 Tailwind 之外的动画与装饰效果
+   ============================================ */
+
+/* 基础设置 */
+* {
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+/* ============================================
+   动画效果
+   ============================================ */
+
+/* 漂浮动画:用于首页气泡装饰 */
+@keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-15px); }
+}
+.float-animation {
+    animation: float 3s ease-in-out infinite;
+}
+
+/* 海浪轻摆动画:用于主视觉圆形 */
+@keyframes wave {
+    0%, 100% { transform: rotate(-3deg); }
+    50% { transform: rotate(3deg); }
+}
+.wave-animation {
+    animation: wave 4s ease-in-out infinite;
+}
+
+/* 水波纹背景:用于扫码页地图 */
+@keyframes ripple {
+    0% {
+        transform: scale(0);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(2);
+        opacity: 0;
+    }
+}
+.ripple-bg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100px;
+    height: 100px;
+    margin: -50px 0 0 -50px;
+    border-radius: 50%;
+    border: 2px solid white;
+    animation: ripple 3s linear infinite;
+}
+.ripple-bg::before,
+.ripple-bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid white;
+    animation: ripple 3s linear infinite;
+}
+.ripple-bg::before { animation-delay: 1s; }
+.ripple-bg::after { animation-delay: 2s; }
+
+/* 经纬度网格背景 */
+.grid-bg {
+    background-image:
+        linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px);
+    background-size: 40px 40px;
+}
+
+/* ============================================
+   提示框 Toast
+   ============================================ */
+#toast.show {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    transform: translateX(-50%) translateY(-10px);
+}
+
+/* ============================================
+   产品卡片悬浮效果
+   ============================================ */
+.product-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.product-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 40px -10px rgba(2, 132, 199, 0.3);
+}
+
+/* 动物选择按钮 */
+.animal-pick-btn {
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+.animal-pick-btn:hover {
+    transform: scale(1.05);
+}
+.animal-pick-btn.active {
+    background: linear-gradient(135deg, #0ea5e9, #0369a1);
+    color: white;
+    transform: scale(1.05);
+    box-shadow: 0 8px 16px -4px rgba(2, 132, 199, 0.4);
+}
+
+/* Tab 选项卡 */
+.tab-btn {
+    transition: all 0.2s ease;
+}
+.tab-btn.active {
+    background: #0ea5e9;
+    color: white;
+    border-color: #0ea5e9;
+}
+
+/* ============================================
+   步骤指示器
+   ============================================ */
+.step-item.done .step-circle {
+    background: #10b981;
+    color: white;
+}
+.step-item.active .step-circle {
+    background: #0ea5e9;
+    color: white;
+    box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.2);
+}
+
+/* ============================================
+   保护日记时间线
+   ============================================ */
+.diary-item {
+    position: relative;
+    padding-left: 28px;
+    border-left: 2px solid #bae6fd;
+    padding-bottom: 8px;
+}
+.diary-item::before {
+    content: '';
+    position: absolute;
+    left: -7px;
+    top: 4px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #0ea5e9;
+    border: 2px solid white;
+    box-shadow: 0 0 0 2px #bae6fd;
+}
+.diary-item:last-child {
+    border-left-color: transparent;
+}
+
+/* ============================================
+   二维码外观
+   ============================================ */
+#qrcode img,
+#qrcode canvas {
+    border-radius: 8px;
+}
+
+/* ============================================
+   滚动条美化
+   ============================================ */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #e0f2fe;
+}
+::-webkit-scrollbar-thumb {
+    background: #38bdf8;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #0284c7;
+}
+
+/* ============================================
+   响应式微调
+   ============================================ */
+@media (max-width: 640px) {
+    .step-item .text-xs {
+        font-size: 10px;
+    }
+    #map {
+        height: 240px;
+    }
+}
+
+/* 打印样式:打印领养证书时使用 */
+@media print {
+    nav, footer, button {
+        display: none !important;
+    }
+    body {
+        background: white !important;
+    }
+}
